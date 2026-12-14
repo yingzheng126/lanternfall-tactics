@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternfall Tactics — keep the lights lit</title>
+<style>
+:root{
+  --ink:#f3e9d2; --ink-dim:#c9b992; --panel:#221a2e; --panel2:#2d2138;
+  --gold:#f2b64f; --ember:#ff8a4c; --teal:#57c8b4; --red:#ff6b6b;
+  --line:#4a3a5c; --shadow:0 18px 50px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box; margin:0; padding:0; -webkit-user-select:none; user-select:none}
+html,body{height:100%}
+body{
+  font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
+  background:
+    radial-gradient(1100px 520px at 18% -8%, #3d2b5c 0%, transparent 60%),
+    radial-gradient(900px 500px at 92% 108%, #173f3a 0%, transparent 55%),
+    linear-gradient(160deg,#171126 0%,#1d1533 55%,#120e20 100%);
+  color:var(--ink); overflow:hidden;
+}
+#stars{position:fixed; inset:0; pointer-events:none; opacity:.8}
+#app{position:relative; height:100vh; display:flex; flex-direction:column; padding:10px 14px 12px; gap:8px; max-width:1460px; margin:0 auto}
+/* ---------- header / turn order ---------- */
+header{display:flex; align-items:center; gap:14px}
+#brand{display:flex; align-items:center; gap:10px; min-width:0}
+#brand .lamp{font-size:30px; filter:drop-shadow(0 0 10px rgba(242,182,79,.85))}
+#brand h1{font-size:21px; letter-spacing:.06em; font-variant:small-caps; white-space:nowrap;
+  background:linear-gradient(180deg,#ffe9bb,#f2b64f 70%,#c97e2c); -webkit-background-clip:text; background-clip:text; color:transparent}
+#brand small{display:block; font-size:11.5px; letter-spacing:.22em; color:var(--ink-dim); text-transform:uppercase; -webkit-text-fill-color:var(--ink-dim)}
+#chapter{margin-left:6px; padding:6px 12px; border:1px solid var(--line); border-radius:999px; background:rgba(34,26,46,.75); font-size:13.5px; white-space:nowrap}
+#chapter b{color:var(--gold)}
+#orderWrap{flex:1; display:flex; align-items:center; gap:8px; min-width:0}
+#orderLabel{font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--ink-dim); white-space:nowrap}
+#order{display:flex; gap:5px; overflow:hidden; padding:4px 2px}
+.ord{position:relative; width:34px; height:34px; flex:0 0 auto; border-radius:11px; border:2px solid var(--line);
+  background:linear-gradient(180deg,var(--panel2),var(--panel)); display:flex; align-items:center; justify-content:center; transition:transform .25s,border-color .25s}
+.ord svg{width:26px; height:26px}
+.ord.foe{border-color:#5c3348; background:linear-gradient(180deg,#38202f,#241423)}
+.ord.now{border-color:var(--gold); transform:translateY(-3px) scale(1.14); box-shadow:0 6px 18px rgba(242,182,79,.45); z-index:2}
+.ord.done{opacity:.38; filter:grayscale(.7)}
+.ord .hp{position:absolute; left:4px; right:4px; bottom:3px; height:4px; border-radius:2px; background:rgba(0,0,0,.55); overflow:hidden}
+.ord .hp i{display:block; height:100%; background:linear-gradient(90deg,#7ee08a,#b7f0a0)}
+.ord.foe .hp i{background:linear-gradient(90deg,#ff7a6b,#ffb199)}
+.hbtn{cursor:pointer; border:1px solid var(--line); background:rgba(34,26,46,.85); color:var(--ink);
+  border-radius:10px; padding:8px 13px; font:inherit; font-size:14px; transition:.15s; white-space:nowrap}
+.hbtn:hover{border-color:var(--gold); color:#ffe9bb}
+.hbtn:disabled{opacity:.4; cursor:default}
+.hbtn.primary{background:linear-gradient(180deg,#f7c46a,#dd9435); color:#3a2408; border-color:#ffdf9e; font-weight:bold}
+.hbtn.primary:hover{filter:brightness(1.08)}
+/* ---------- main layout ---------- */
+main{flex:1; display:flex; gap:12px; min-height:0}
+#boardWrap{position:relative; flex:1; display:flex; align-items:center; justify-content:center; min-width:0}
+#board{position:relative; border-radius:16px; box-shadow:var(--shadow), inset 0 0 0 2px rgba(242,182,79,.25);
+  background:#20301f; overflow:hidden}
+.tile{position:absolute; border-right:1px solid rgba(0,0,0,.16); border-bottom:1px solid rgba(0,0,0,.16)}
+.tile .deco{position:absolute; inset:0; pointer-events:none}
+.tile.move::after,.tile.atk::after,.tile.heal::after,.tile.path::after{
+  content:""; position:absolute; inset:3px; border-radius:9px; pointer-events:none}
+.tile.move::after{background:rgba(87,200,180,.34); box-shadow:inset 0 0 0 2px rgba(140,255,225,.75)}
+.tile.path::after{background:rgba(255,233,170,.5); box-shadow:inset 0 0 0 2px rgba(255,214,120,.95)}
+.tile.atk::after{z-index:10;background:rgba(255,90,80,.30); box-shadow:inset 0 0 0 3px rgba(255,130,110,.95)}
+.tile.heal::after{z-index:10;background:rgba(140,255,160,.3); box-shadow:inset 0 0 0 2px rgba(170,255,190,.85)}
+.tile.cursor{box-shadow:inset 0 0 0 3px #ffe9bb}
+.tile:hover{filter:brightness(1.12)}
+.unit{position:absolute; z-index:5; pointer-events:none; transition:left .34s ease, top .34s ease; will-change:left,top}
+.unit .body{position:absolute; inset:2px; transition:transform .18s}
+.unit svg{width:100%; height:100%; filter:drop-shadow(0 5px 5px rgba(0,0,0,.5))}
+.unit .ring{position:absolute; left:12%; right:12%; bottom:2%; height:17%; border-radius:50%;
+  border:3px solid rgba(87,200,180,.9); background:rgba(87,200,180,.18)}
+.unit.foe .ring{border-color:rgba(255,107,107,.9); background:rgba(255,107,107,.16)}
+.unit.active .ring{border-color:var(--gold); background:rgba(242,182,79,.3); animation:pulse 1s infinite alternate}
+.unit.spent{filter:grayscale(.55) brightness(.72)}
+.unit.targetable .body{animation:bob .5s infinite alternate}
+.unit .plate{position:absolute; left:6%; right:6%; bottom:-7px; z-index:6}
+.unit .pname{font-size:10.5px; text-align:center; letter-spacing:.04em; color:#fff7e0;
+  text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.8); white-space:nowrap; overflow:hidden}
+.unit .bar{height:6px; border-radius:3px; background:rgba(0,0,0,.65); border:1px solid rgba(255,255,255,.35); overflow:hidden}
+.unit .bar i{display:block; height:100%; background:linear-gradient(90deg,#69d97c,#c2f59b); transition:width .35s}
+.unit.foe .bar i{background:linear-gradient(90deg,#f0524a,#ff9d7a)}
+.unit .lvl{position:absolute; top:-4px; right:-2px; z-index:7; background:var(--gold); color:#3a2408;
+  font-size:10px; font-weight:bold; border-radius:999px; padding:1px 6px; box-shadow:0 2px 6px rgba(0,0,0,.5)}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.13)}}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-5px)}}
+.float{position:absolute; z-index:20; font-weight:bold; font-size:21px; pointer-events:none;
+  text-shadow:0 2px 4px #000; animation:floatUp 1.15s ease-out forwards; transform:translate(-50%,0)}
+@keyframes floatUp{0%{opacity:0; margin-top:6px}18%{opacity:1}100%{opacity:0; margin-top:-46px}}
+.shake{animation:shake .32s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#banner{position:absolute; z-index:30; left:50%; top:44%; transform:translate(-50%,-50%) scale(.9);
+  padding:14px 44px; border-radius:14px; text-align:center; pointer-events:none; opacity:0; transition:.3s;
+  background:linear-gradient(180deg,rgba(45,33,56,.96),rgba(30,22,44,.96)); border:2px solid var(--gold);
+  box-shadow:var(--shadow); font-size:30px; font-variant:small-caps; letter-spacing:.08em; color:#ffe9bb; white-space:nowrap}
+#banner small{display:block; font-size:14px; letter-spacing:.14em; color:var(--ink-dim); margin-top:3px}
+#banner.show{opacity:1; transform:translate(-50%,-50%) scale(1)}
+/* ---------- side panel ---------- */
+aside{width:308px; flex:0 0 auto; display:flex; flex-direction:column; gap:10px; min-height:0}
+.card{background:linear-gradient(180deg,rgba(45,33,56,.92),rgba(34,26,46,.94)); border:1px solid var(--line);
+  border-radius:14px; padding:10px 13px; box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.card h3{font-size:11.5px; letter-spacing:.24em; text-transform:uppercase; color:var(--ink-dim); margin-bottom:8px}
+#objective{font-size:15.5px; line-height:1.45}
+#objective b{color:var(--gold)}
+#objective .prog{margin-top:7px; font-size:13px; color:var(--ink-dim)}
+#selCard{min-height:0}
+#selHead{display:flex; gap:11px; align-items:center}
+#selFace{width:54px; height:54px; border-radius:14px; border:2px solid var(--line); flex:0 0 auto;
+  background:radial-gradient(circle at 50% 30%,#4a3a63,#2a1f3d); display:flex; align-items:center; justify-content:center}
+#selFace svg{width:47px; height:47px}
+#selName{font-size:20px; color:#ffe9bb; line-height:1.15}
+#selClass{font-size:13px; color:var(--ink-dim); letter-spacing:.06em}
+#selHp{margin-top:5px; font-size:13.5px}
+#selHp .bar{height:9px; border-radius:5px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.25); overflow:hidden; margin-top:3px}
+#selHp .bar i{display:block; height:100%; background:linear-gradient(90deg,#69d97c,#c2f59b)}
+#stats{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:10px}
+.stat{background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.08); border-radius:9px; padding:5px 2px; text-align:center}
+.stat b{display:block; font-size:16.5px; color:#ffe9bb}
+.stat span{font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-dim)}
+#selNote{margin-top:9px; font-size:13.5px; line-height:1.45; color:#e8dcbc}
+#preview{display:none; border-color:#8a5a3a; background:linear-gradient(180deg,rgba(74,44,32,.95),rgba(52,30,28,.95))}
+#preview.show{display:block}
+#preview .vs{display:flex; justify-content:space-between; align-items:center; font-size:16px; color:#ffe9bb}
+#preview .rows{margin-top:7px; font-size:14px; line-height:1.55}
+#preview .rows b{color:var(--gold)}
+#preview .counter{color:#ffb199}
+#actions{display:flex; gap:8px}
+#actions .hbtn{flex:1; padding:11px 6px; font-size:15px}
+#logCard{flex:1; min-height:64px; display:flex; flex-direction:column}
+#log{overflow-y:auto; font-size:13.5px; line-height:1.55; color:#e8dcbc; padding-right:4px}
+#log div{padding:2.5px 0; border-bottom:1px dashed rgba(255,255,255,.07)}
+#log .good{color:#a9e8a0} #log .bad{color:#ffb199} #log .sys{color:var(--ink-dim); font-style:italic}
+footer{display:flex; justify-content:space-between; gap:12px; font-size:12.5px; color:var(--ink-dim); padding:0 4px}
+footer b{color:#e8dcbc; font-weight:normal}
+/* ---------- overlays ---------- */
+.overlay{position:fixed; inset:0; z-index:50; display:none; align-items:center; justify-content:center;
+  background:rgba(10,7,20,.62); backdrop-filter:blur(3px)}
+.overlay.show{display:flex}
+.sheet{width:min(680px,92vw); max-height:92vh; overflow-y:auto; border-radius:20px; padding:34px 42px; text-align:center;
+  background:linear-gradient(180deg,#33264a,#221a33); border:2px solid var(--gold); box-shadow:var(--shadow)}
+.sheet .lamp{font-size:54px; filter:drop-shadow(0 0 18px rgba(242,182,79,.9))}
+.sheet h2{font-size:44px; font-variant:small-caps; letter-spacing:.07em; margin:6px 0 4px;
+  background:linear-gradient(180deg,#fff3d0,#f2b64f 75%); -webkit-background-clip:text; background-clip:text; color:transparent}
+.sheet .sub{letter-spacing:.3em; text-transform:uppercase; font-size:12px; color:var(--ink-dim)}
+.sheet p{margin:16px auto 6px; font-size:16.5px; line-height:1.6; max-width:540px; color:#efe3c4}
+.sheet .roster{display:flex; justify-content:center; gap:10px; margin:18px 0 6px; flex-wrap:wrap}
+.sheet .roster figure{width:96px}
+.sheet .roster .face{height:76px; border-radius:14px; border:1px solid var(--line);
+  background:radial-gradient(circle at 50% 28%,#4a3a63,#2a1f3d); display:flex; align-items:center; justify-content:center}
+.sheet .roster svg{width:66px; height:66px}
+.sheet .roster figcaption{font-size:12.5px; margin-top:5px; color:#ffe9bb; line-height:1.35}
+.sheet .roster figcaption span{display:block; color:var(--ink-dim); font-size:11.5px}
+.sheet .big{margin-top:20px; font-size:19px; padding:14px 42px; border-radius:13px}
+.sheet .keys{margin-top:16px; font-size:13px; color:var(--ink-dim); line-height:1.7}
+.sheet table{margin:14px auto; border-collapse:collapse; font-size:14.5px; text-align:left}
+.sheet td,.sheet th{padding:5px 14px; border-bottom:1px dashed rgba(255,255,255,.12)}
+.sheet th{color:var(--gold); font-variant:small-caps; letter-spacing:.08em}
+@media (max-width:1080px){ aside{width:262px} #brand h1{font-size:20px} }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="app">
+  <header>
+    <div id="brand"><span class="lamp">🏮</span>
+      <div><h1>Lanternfall Tactics</h1><small>keep the lights lit</small></div>
+    </div>
+    <div id="chapter">Chapter <b>1</b> · Round <b>1</b></div>
+    <div id="orderWrap"><span id="orderLabel">Turn order</span><div id="order"></div></div>
+    <button class="hbtn" id="soundBtn" title="Sound on/off">🔊</button>
+    <button class="hbtn" id="helpBtn">How to play</button>
+    <button class="hbtn" id="restartBtn">Restart</button>
+  </header>
+  <main>
+    <div id="boardWrap"><div id="board"></div><div id="banner"></div></div>
+    <aside>
+      <div class="card"><h3>Objective</h3><div id="objective"></div></div>
+      <div class="card" id="selCard"><h3 id="selTitle">Unit</h3><div id="selBody"></div></div>
+      <div class="card" id="preview"><h3>Strike preview</h3><div id="previewBody"></div></div>
+      <div id="actions">
+        <button class="hbtn primary" id="waitBtn">Wait ⏎</button>
+        <button class="hbtn" id="undoBtn">Undo move</button>
+      </div>
+      <div class="card" id="logCard"><h3>Battle log</h3><div id="log"></div></div>
+    </aside>
+  </main>
+  <footer>
+    <span><b>Click</b> a glowing tile to move · <b>red tiles</b> strike · hover a foe for the damage preview</span>
+    <span><b>Arrows/WASD</b> cursor · <b>Enter</b> confirm · <b>Tab</b> next unit · <b>Esc</b> cancel</span>
+  </footer>
+</div>
+
+<div class="overlay" id="titleOv"><div class="sheet">
+  <div class="lamp">🏮</div>
+  <h2>Lanternfall Tactics</h2>
+  <div class="sub">a tiny tactics campaign in three chapters</div>
+  <p>The Gloom is eating the valley's lanterns, one village at a time.
+     Lead five lantern-keepers across forest, ford and ember-field —
+     every unit acts in <b>speed order</b>, terrain is armour, and a
+     well-placed archer on a hill is worth two swords.</p>
+  <div class="roster" id="titleRoster"></div>
+  <button class="hbtn primary big" id="startBtn">Light the first lantern ▶</button>
+  <div class="keys">Mouse or keyboard · move, then strike, mend or wait · counterattacks are real — check the preview</div>
+</div></div>
+
+<div class="overlay" id="helpOv"><div class="sheet">
+  <h2 style="font-size:32px">How to play</h2>
+  <table>
+    <tr><th>Turn order</th><td>Units act one by one, fastest first — watch the ribbon at the top. On your activation: move (teal tiles), then strike a red tile, mend a green one, or Wait.</td></tr>
+    <tr><th>Preview</th><td>Hover any foe in range: damage, hit chance, crit — and the counterattack you will eat.</td></tr>
+    <tr><th>Forest 🌲</th><td>+2 defence, costs 2 movement. Archers cannot shoot through it.</td></tr>
+    <tr><th>Hill ⛰</th><td>+1 attack and +1 range for bows &amp; spells, costs 2 movement.</td></tr>
+    <tr><th>Fort 🏮</th><td>+3 defence and mends 4 HP at the start of your activation.</td></tr>
+    <tr><th>River 🌊</th><td>Impassable — cross at bridges. Riders move far but spearmen hit them hard.</td></tr>
+    <tr><th>Levels</th><td>Kills and mends earn XP. Level-ups raise every stat and fully mend the unit.</td></tr>
+  </table>
+  <button class="hbtn primary big" id="helpClose">Back to the battle</button>
+</div></div>
+
+<div class="overlay" id="endOv"><div class="sheet">
+  <div class="lamp" id="endLamp">🏮</div>
+  <h2 id="endTitle">Victory</h2>
+  <div class="sub" id="endSub"></div>
+  <p id="endText"></p>
+  <div class="roster" id="endRoster"></div>
+  <button class="hbtn primary big" id="endBtn">Continue ▶</button>
+</div></div>
+
+<script>
+"use strict";
+/* ================================================================
+   Lanternfall Tactics — an original turn-based tactics game.
+   Grid battles, speed-order activations, terrain, counterattacks,
+   damage previews, enemy AI and a three-chapter campaign.
+   All art is inline SVG drawn in code; all sound is WebAudio.
+   ================================================================ */
+const $ = s => document.querySelector(s);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const key = (x,y)=>x+","+y;
+let rngState = (Date.now()%2147483647) || 12345;
+function rand(){ rngState = (rngState*48271)%2147483647; return rngState/2147483647; }
+function ri(a,b){ return a + Math.floor(rand()*(b-a+1)); }
+
+/* ---------------- unit portraits (inline SVG, drawn in code) ----------------
+   Each class has a distinct silhouette: plumed helm, hood+bow, pointed
+   hat+staff, lantern staff, horse; foes are round gloom-spirits. */
+function art(kind){
+  const skin="#f2c79b", dark="#2b2135";
+  const face=(cx,cy,r,eyes="#33241a")=>
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${skin}"/>
+     <circle cx="${cx-r*.36}" cy="${cy+r*.05}" r="${r*.11}" fill="${eyes}"/>
+     <circle cx="${cx+r*.36}" cy="${cy+r*.05}" r="${r*.11}" fill="${eyes}"/>
+     <path d="M${cx-r*.3} ${cy+r*.48} Q${cx} ${cy+r*.72} ${cx+r*.3} ${cy+r*.48}" stroke="#a3653f" stroke-width="${r*.13}" fill="none" stroke-linecap="round"/>
+     <circle cx="${cx-r*.62}" cy="${cy+r*.4}" r="${r*.2}" fill="#f0a58a" opacity=".65"/>
+     <circle cx="${cx+r*.62}" cy="${cy+r*.4}" r="${r*.2}" fill="#f0a58a" opacity=".65"/>`;
+  const gloom=(body,eye,extra="")=>
+    `<ellipse cx="50" cy="88" rx="26" ry="7" fill="rgba(0,0,0,.35)"/>
+     <path d="M22 84 Q14 44 34 30 Q50 18 66 30 Q86 44 78 84 Q70 76 63 84 Q56 76 50 84 Q43 76 37 84 Q30 76 22 84Z" fill="${body}"/>
+     <circle cx="38" cy="52" r="6.5" fill="${eye}"/><circle cx="62" cy="52" r="6.5" fill="${eye}"/>
+     <circle cx="38" cy="52" r="2.6" fill="#1c1226"/><circle cx="62" cy="52" r="2.6" fill="#1c1226"/>
+     <path d="M40 68 Q50 62 60 68" stroke="#1c1226" stroke-width="3.4" fill="none" stroke-linecap="round"/>${extra}`;
+  const A = {
+  knight:`<ellipse cx="50" cy="90" rx="24" ry="6" fill="rgba(0,0,0,.35)"/>
+    <path d="M34 88 L38 58 L62 58 L66 88Z" fill="#7d8aa5"/><path d="M34 88 L38 58 L50 58 L50 88Z" fill="#93a3bf"/>
+    <rect x="36" y="72" width="28" height="6" rx="3" fill="#5a4632"/>
+    <path d="M20 52 Q12 74 22 90 Q34 82 34 60 Q28 50 20 52Z" fill="#b8452f"/><path d="M23 57 Q18 74 24 84 Q31 77 30 62Z" fill="#e8b64c"/>
+    ${face(50,40,15)}
+    <path d="M34 38 Q36 20 50 19 Q64 20 66 38 L60 38 Q59 28 50 27 Q41 28 40 38Z" fill="#aebbd2"/>
+    <path d="M50 19 Q58 6 72 8 Q62 16 54 24Z" fill="#d94f3d"/>
+    <path d="M70 30 L86 12 L89 15 L76 38Z" fill="#dfe7f2"/><rect x="66" y="36" width="12" height="5" rx="2" transform="rotate(-42 72 38)" fill="#8a6a3b"/>`,
+  archer:`<ellipse cx="50" cy="90" rx="23" ry="6" fill="rgba(0,0,0,.35)"/>
+    <path d="M36 88 L40 56 L60 56 L65 88Z" fill="#3f7a4e"/><path d="M36 88 L40 56 L50 56 L50 88Z" fill="#4c8f5e"/>
+    <rect x="38" y="70" width="25" height="6" rx="3" fill="#5a4632"/>
+    ${face(50,42,14)}
+    <path d="M32 46 Q30 22 50 20 Q70 22 68 46 Q62 34 50 33 Q38 34 32 46Z" fill="#2f6b41"/>
+    <path d="M68 46 Q74 30 66 20 Q76 34 72 52Z" fill="#2f6b41"/>
+    <path d="M78 14 Q94 50 78 86" stroke="#8a5a33" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M78 14 L78 86" stroke="#e8dcbc" stroke-width="2"/>
+    <path d="M30 60 L76 50" stroke="#c9a86a" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M76 50 L66 45 L68 55Z" fill="#dfe7f2"/><path d="M30 60 L24 54 L36 54Z" fill="#d94f3d"/>`,
+  mage:`<ellipse cx="50" cy="90" rx="24" ry="6" fill="rgba(0,0,0,.35)"/>
+    <path d="M32 88 L42 54 L58 54 L69 88Z" fill="#5b4a9e"/><path d="M32 88 L42 54 L50 54 L50 88Z" fill="#6d5ab5"/>
+    <path d="M40 78 l3 5 3-5 3 5 3-5 3 5 3-5" stroke="#f2b64f" stroke-width="2.6" fill="none"/>
+    ${face(50,44,13.5)}
+    <path d="M28 40 Q50 30 72 40 Q64 46 50 45 Q36 46 28 40Z" fill="#4a3a85"/>
+    <path d="M38 38 Q44 12 66 6 Q58 22 60 36Z" fill="#5b4a9e"/>
+    <circle cx="66" cy="7" r="4.5" fill="#f2b64f"/>
+    <path d="M76 88 L82 34" stroke="#8a5a33" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="83" cy="28" r="9" fill="#8fd8ff" opacity=".9"/><circle cx="83" cy="28" r="4.5" fill="#e8f8ff"/>
+    <path d="M70 20 l2.5 5 5 2.5 -5 2.5 -2.5 5 -2.5-5 -5-2.5 5-2.5Z" fill="#ffe9bb"/>`,
+  cleric:`<ellipse cx="50" cy="90" rx="23" ry="6" fill="rgba(0,0,0,.35)"/>
+    <path d="M34 88 L41 55 L59 55 L67 88Z" fill="#e8e0cc"/><path d="M34 88 L41 55 L50 55 L50 88Z" fill="#f6efdb"/>
+    <path d="M41 55 L50 68 L59 55 L55 52 L50 60 L45 52Z" fill="#c94f42"/>
+    ${face(50,41,14)}
+    <path d="M35 44 Q33 24 50 23 Q67 24 65 44 Q60 32 50 31 Q40 32 35 44Z" fill="#7a4a2b"/>
+    <circle cx="50" cy="24" r="5" fill="#f2b64f"/><path d="M50 17 v14 M43 24 h14" stroke="#f2b64f" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M74 88 L74 30" stroke="#8a5a33" stroke-width="5" stroke-linecap="round"/>
+    <rect x="64" y="12" width="20" height="24" rx="6" fill="#3a2c1c"/>
+    <rect x="67.5" y="15.5" width="13" height="17" rx="4" fill="#ffca6a"/>
+    <circle cx="74" cy="24" r="10" fill="#ffca6a" opacity=".35"/>`,
+  rider:`<ellipse cx="50" cy="91" rx="30" ry="6" fill="rgba(0,0,0,.35)"/>
+    <path d="M22 78 L26 58 L66 54 L78 62 L76 78 L68 78 L66 66 L36 68 L33 78Z" fill="#9a6a42"/>
+    <path d="M66 54 L82 38 L92 44 L80 62Z" fill="#a97a4e"/>
+    <path d="M82 38 L78 28 L86 34Z" fill="#8a5a33"/><circle cx="84" cy="45" r="2.6" fill="#241812"/>
+    <path d="M70 50 Q60 34 66 24 Q74 38 76 52Z" fill="#5a3a22"/>
+    <path d="M24 60 Q12 66 14 82 Q22 76 27 68Z" fill="#5a3a22"/>
+    <rect x="40" y="52" width="22" height="9" rx="4" fill="#b8452f"/>
+    <path d="M42 54 L46 36 L58 36 L60 54Z" fill="#2e7d8c"/>
+    ${face(52,27,11.5)}
+    <path d="M40 25 Q42 12 52 11 Q62 12 64 25 L58 25 Q57 18 52 17 Q47 18 46 25Z" fill="#c9a86a"/>
+    <path d="M64 44 L90 20" stroke="#c9a86a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M90 20 L82 20 L88 28Z" fill="#dfe7f2"/>
+    <path d="M64 44 L56 34 L66 34Z" fill="#57c8b4"/>`,
+  imp: gloom("#4a3a6e","#ffd76a",`<path d="M30 34 Q22 20 30 12 Q36 24 38 32Z" fill="#3a2c58"/><path d="M70 34 Q78 20 70 12 Q64 24 62 32Z" fill="#3a2c58"/>`),
+  brute: gloom("#5c2e4e","#ff9d6a",`<path d="M26 40 Q10 34 12 18 Q26 24 32 34Z" fill="#47223c"/><path d="M74 40 Q90 34 88 18 Q74 24 68 34Z" fill="#47223c"/>
+    <path d="M38 76 l5 8 5-8 5 8 5-8" stroke="#e8dcbc" stroke-width="3.4" fill="none"/>`),
+  spitter: gloom("#2e5c50","#aef0c8",`<circle cx="50" cy="24" r="9" fill="#3f7a68"/><circle cx="50" cy="24" r="4" fill="#aef0c8"/>
+    <ellipse cx="50" cy="70" rx="9" ry="6" fill="#1c3a32"/><circle cx="50" cy="70" r="3" fill="#aef0c8"/>`),
+  wraith: gloom("#33415e","#8fd8ff",`<path d="M34 30 Q50 8 66 30 Q58 22 50 22 Q42 22 34 30Z" fill="#232f47"/>
+    <path d="M18 58 Q8 66 14 78 Q22 70 26 62Z" fill="#232f47"/><path d="M82 58 Q92 66 86 78 Q78 70 74 62Z" fill="#232f47"/>`),
+  boss: gloom("#3d2450","#ff6b6b",`<path d="M30 30 L34 10 L44 24 L50 6 L56 24 L66 10 L70 30 Q50 20 30 30Z" fill="#f2b64f"/>
+    <circle cx="50" cy="17" r="4" fill="#ff6b6b"/>
+    <path d="M16 52 Q4 70 14 88 Q24 72 26 58Z" fill="#2c183c"/><path d="M84 52 Q96 70 86 88 Q76 72 74 58Z" fill="#2c183c"/>
+    <path d="M36 74 l6 9 6-9 6 9 6-9" stroke="#ffe9bb" stroke-width="3.6" fill="none"/>`),
+  };
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${A[kind]||A.imp}</svg>`;
+}
+
+/* ---------------- classes & campaign data ---------------- */
+const CLASSES = {
+  knight:{name:"Knight", hp:30, atk:11, def:6, spd:5, mov:4, rng:[1,1], hit:92, note:"Armoured wall. Stands in a fort and dares the Gloom to try."},
+  archer:{name:"Archer", hp:20, atk:10, def:3, spd:8, mov:4, rng:[2,3], hit:88, note:"Shoots over heads at range 2–3. A hill adds +1 range and attack. Cannot fire through forest."},
+  mage:  {name:"Mage",   hp:18, atk:13, def:2, spd:7, mov:4, rng:[1,2], hit:85, splash:true, note:"Ember spells splash half damage onto foes beside the target. Fragile — keep her back."},
+  cleric:{name:"Cleric", hp:21, atk:7,  def:4, spd:6, mov:4, rng:[1,1], hit:90, heal:12, note:"Mends an ally for 12+ HP at range 1–2 instead of striking. Her lantern is why we fight."},
+  rider: {name:"Rider",  hp:24, atk:11, def:4, spd:10,mov:7, rng:[1,1], hit:90, note:"Fastest on the field — acts first, crosses the map in a turn. Spear-imps hurt her badly."},
+  imp:   {name:"Gloom Imp",    hp:16, atk:8,  def:2, spd:6, mov:4, rng:[1,1], hit:85, xp:30, note:"A lantern-eating sprite. Spear-imps deal +5 to riders."},
+  brute: {name:"Gloom Brute",  hp:34, atk:13, def:5, spd:3, mov:3, rng:[1,1], hit:80, xp:55, note:"Slow, huge, hits like a falling roof. Kite it with bows."},
+  spitter:{name:"Gloom Spitter",hp:17, atk:10, def:2, spd:6, mov:4, rng:[2,3], hit:82, xp:45, note:"Lobs gloom-globs from range 2–3. Close the distance fast."},
+  wraith:{name:"Gloom Wraith", hp:19, atk:11, def:3, spd:11,mov:6, rng:[1,1], hit:88, xp:50, note:"Acts before almost everyone and hunts your softest unit."},
+  boss:  {name:"The Gloom King",hp:58, atk:16, def:7, spd:6, mov:4, rng:[1,2], hit:86, xp:150, note:"He ate the first lantern. End him and the valley relights."},
+};
+const HEROES = [
+  {kind:"knight", name:"Bram"}, {kind:"archer", name:"Wren"}, {kind:"mage", name:"Sable"},
+  {kind:"cleric", name:"Mira"}, {kind:"rider", name:"Juno"},
+];
+/* Terrain: . plain  F forest  H hill  ~ river  = bridge  L lantern-fort */
+const TERRAIN = {
+  ".":{label:"Meadow", cost:1, def:0},
+  "F":{label:"Forest", cost:2, def:2, blockSight:true},
+  "H":{label:"Hill",   cost:2, def:1, high:true},
+  "~":{label:"River",  cost:99, def:0},
+  "=":{label:"Bridge", cost:1, def:0},
+  "L":{label:"Lantern fort", cost:1, def:3, mend:4},
+};
+const CHAPTERS = [
+ { title:"The Village Green", sub:"Chapter 1",
+   objective:"Rout the Gloom imps before they snuff the village lanterns.",
+   map:[
+    "............",
+    ".FF....FF...",
+    ".FF..HH...F.",
+    ".....HH..FF.",
+    "..L......F..",
+    "....FF......",
+    ".F..FF...L..",
+    ".F.......FF.",
+    "....HH...FF.",
+   ],
+   heroes:[[1,7],[2,8],[0,8],[1,6],[3,8]],
+   foes:[["imp",9,1],["imp",10,3],["imp",8,4],["spitter",11,2],["imp",9,6],["brute",10,7]],
+   intro:"Imps on the green! Bram holds the fort, Wren takes the hill — mind the spitter's range." },
+ { title:"The Sunken Ford", sub:"Chapter 2",
+   objective:"Cross the river and rout the Gloom on the far bank.",
+   map:[
+    ".....~~.....",
+    ".FF..~~..FF.",
+    ".F...~~...F.",
+    "..HH.==..HH.",
+    "..HH.~~.....",
+    ".....~~..F..",
+    ".L...==..FF.",
+    ".....~~...L.",
+    ".FF..~~..FF.",
+   ],
+   heroes:[[0,4],[1,6],[0,7],[1,3],[2,5]],
+   foes:[["imp",8,2],["wraith",10,1],["spitter",11,4],["imp",9,5],["brute",8,6],["imp",10,7],["spitter",9,8]],
+   intro:"One bridge, one ford, and a wraith that moves first. Don't bunch up on the crossing." },
+ { title:"Emberfall", sub:"Chapter 3 — final",
+   objective:"Slay the Gloom King and relight the valley.",
+   map:[
+    "FF....LL....",
+    ".F..HH..HH.F",
+    "....HH..F...",
+    "..F......F..",
+    ".L...FF...L.",
+    "....F..F....",
+    "..HH....HH..",
+    ".F..F..F..F.",
+    "....L.......",
+   ],
+   heroes:[[4,8],[6,8],[5,7],[3,8],[7,8]],
+   foes:[["imp",2,2],["spitter",1,1],["wraith",10,2],["imp",9,3],["brute",4,3],["brute",8,4],["spitter",11,1],["boss",6,1]],
+   intro:"The King himself, ringed by brutes. Soften him with hill-top arrows, then finish it together." },
+];
+
+/* ---------------- game state ---------------- */
+const W = 12, H = 9;
+let G = null;           // whole game state
+let tile = 64;          // px per tile, set on resize
+let uid = 0;
+function makeUnit(kind, name, side, x, y, carry){
+  const c = CLASSES[kind];
+  const lvl = carry ? carry.lvl : 1;
+  const bonus = lvl - 1;
+  const maxhp = c.hp + bonus*3;
+  return { id:++uid, kind, name, side, x, y, lvl,
+    xp: carry ? carry.xp : 0,
+    maxhp, hp: carry ? clamp(carry.hp + Math.ceil(maxhp*.5), 1, maxhp) : maxhp,
+    atk:c.atk+bonus, def:c.def+Math.floor(bonus/2), spd:c.spd+Math.floor(bonus/2),
+    mov:c.mov, rng:c.rng, hit:c.hit, splash:!!c.splash, heal:c.heal||0,
+    spear: kind==="imp", spent:false, alive:true };
+}
+function newGame(){
+  G = { chapter:0, round:1, units:[], order:[], turnIdx:0, phase:"title",
+        selected:null, reach:new Map(), path:[], cursor:{x:0,y:0},
+        movedFrom:null, busy:false, carry:null, kills:0, log:[] };
+  loadChapter(0);
+}
+function loadChapter(n){
+  const ch = CHAPTERS[n];
+  G.chapter = n; G.round = 1; G.phase = "play"; G.busy = false;
+  G.units = [];
+  ch.heroes.forEach(([x,y],i)=>{
+    const h = HEROES[i];
+    G.units.push(makeUnit(h.kind, h.name, "hero", x, y, G.carry && G.carry[h.name]));
+  });
+  ch.foes.forEach(([kind,x,y])=> G.units.push(makeUnit(kind, CLASSES[kind].name, "foe", x, y)));
+  G.order = [...G.units].sort((a,b)=> b.spd-a.spd || (a.side==="hero"?-1:1) || a.id-b.id);
+  G.turnIdx = 0;
+  log(`— ${ch.sub}: ${ch.title} —`, "sys");
+  log(ch.intro, "sys");
+  renderAll();
+  banner(`${ch.sub} · ${ch.title}`, ch.objective);
+  setTimeout(()=>startActivation(), 900);
+}
+const terrainAt = (x,y)=> TERRAIN[CHAPTERS[G.chapter].map[y][x]];
+const terrainChar = (x,y)=> CHAPTERS[G.chapter].map[y][x];
+const unitAt = (x,y)=> G.units.find(u=>u.alive && u.x===x && u.y===y);
+const active = ()=> G.order[G.turnIdx];
+const heroesAlive = ()=> G.units.filter(u=>u.alive && u.side==="hero");
+const foesAlive = ()=> G.units.filter(u=>u.alive && u.side==="foe");
+const dist = (a,b)=> Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+
+/* Dijkstra reachability with terrain costs; foes block, allies pass. */
+function computeReach(u){
+  const reach = new Map([[key(u.x,u.y), {cost:0, prev:null}]]);
+  const open = [{x:u.x, y:u.y, cost:0}];
+  while(open.length){
+    open.sort((a,b)=>a.cost-b.cost);
+    const cur = open.shift();
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const x=cur.x+dx, y=cur.y+dy;
+      if(x<0||y<0||x>=W||y>=H) continue;
+      const t = terrainAt(x,y);
+      if(t.cost>=99) continue;
+      const occ = unitAt(x,y);
+      if(occ && occ.side!==u.side) continue;
+      const cost = cur.cost + t.cost;
+      if(cost>u.mov) continue;
+      const k = key(x,y);
+      if(!reach.has(k) || reach.get(k).cost>cost){
+        reach.set(k,{cost, prev:key(cur.x,cur.y)});
+        open.push({x,y,cost});
+      }
+    }
+  }
+  // cannot stop on an occupied tile
+  for(const k of [...reach.keys()]){
+    const [x,y] = k.split(",").map(Number);
+    const occ = unitAt(x,y);
+    if(occ && occ!==u) reach.delete(k);
+  }
+  return reach;
+}
+function pathTo(reach, x, y){
+  const path=[]; let k=key(x,y);
+  while(k){ const [px,py]=k.split(",").map(Number); path.unshift({x:px,y:py});
+    k = reach.get(k) ? reach.get(k).prev : null; }
+  return path;
+}
+/* Line of sight: forest between shooter and target blocks bows/spells
+   (sampled along the grid line; endpoints never block). */
+function hasSight(a,b){
+  const steps = Math.max(Math.abs(b.x-a.x), Math.abs(b.y-a.y))*2;
+  for(let i=1;i<steps;i++){
+    const x = Math.round(a.x + (b.x-a.x)*i/steps);
+    const y = Math.round(a.y + (b.y-a.y)*i/steps);
+    if((x===a.x&&y===a.y)||(x===b.x&&y===b.y)) continue;
+    if(terrainAt(x,y).blockSight) return false;
+  }
+  return true;
+}
+function rangeOf(u, from){
+  const hi = terrainAt(from.x,from.y).high ? 1 : 0;
+  const ranged = u.rng[1] > 1;
+  return [u.rng[0], u.rng[1] + (ranged?hi:0)];
+}
+function targetsFrom(u, from){
+  const [lo,hi] = rangeOf(u, from);
+  return G.units.filter(t=> t.alive && t.side!==u.side &&
+    dist(from,t)>=lo && dist(from,t)<=hi && (hi<=1 || hasSight(from,t)));
+}
+function healTargetsFrom(u, from){
+  if(!u.heal) return [];
+  return G.units.filter(t=> t.alive && t.side===u.side && t!==u &&
+    dist(from,t)>=1 && dist(from,t)<=2 && t.hp<t.maxhp);
+}
+function forecast(att, def){
+  const highBonus = terrainAt(att.x,att.y).high && att.rng[1]>1 ? 1 : 0;
+  let atk = att.atk + highBonus;
+  if(att.spear && def.kind==="rider") atk += 5;
+  const dmg = Math.max(0, atk - def.def - terrainAt(def.x,def.y).def);
+  const hit = clamp(att.hit - (terrainAt(def.x,def.y).blockSight?12:0), 35, 99);
+  const crit = 8 + Math.max(0, att.spd-def.spd)*2;
+  // counterattack if defender can reach attacker
+  const [lo,hi] = rangeOf(def, def);
+  let counter = null;
+  if(dist(att,def)>=lo && dist(att,def)<=hi && (hi<=1 || hasSight(def,att))){
+    let catk = def.atk + (terrainAt(def.x,def.y).high && def.rng[1]>1 ? 1:0);
+    if(def.spear && att.kind==="rider") catk += 5;
+    counter = { dmg: Math.max(0, catk - att.def - terrainAt(att.x,att.y).def),
+                hit: clamp(def.hit - (terrainAt(att.x,att.y).blockSight?12:0), 35, 99) };
+  }
+  return { dmg, hit, crit, counter, lethal: dmg>=def.hp };
+}
+
+/* ---------------- rendering ---------------- */
+function decoFor(ch, x, y){
+  const s = ((x*37+y*91)%10)/10; // stable pseudo-random per tile
+  if(ch==="F") return `<svg viewBox="0 0 100 100" class="deco">
+    <ellipse cx="50" cy="86" rx="30" ry="8" fill="rgba(0,0,0,.3)"/>
+    <rect x="45" y="62" width="10" height="24" rx="3" fill="#5a3d24"/>
+    <path d="M50 6 L76 52 L24 52Z" fill="#24513a"/><path d="M50 22 L70 60 L30 60Z" fill="#2f6b4a"/>
+    <path d="M50 6 L76 52 L50 52Z" fill="#1d4330" opacity=".8"/>
+    <circle cx="${34+s*30}" cy="${30+s*18}" r="3.4" fill="#f2b64f" opacity=".9"/></svg>`;
+  if(ch==="H") return `<svg viewBox="0 0 100 100" class="deco">
+    <path d="M8 86 L42 30 L58 52 L70 38 L94 86Z" fill="#8a7a5e"/>
+    <path d="M42 30 L58 52 L48 86 L20 86Z" fill="#77684f"/>
+    <path d="M42 30 L50 42 L42 48 L35 40Z" fill="#efe6d0"/>
+    <path d="M70 38 L76 47 L68 51 L63 45Z" fill="#e2d6ba"/></svg>`;
+  if(ch==="~") return `<svg viewBox="0 0 100 100" class="deco">
+    <path d="M6 ${30+s*14} q12 -8 24 0 t24 0 t24 0" stroke="rgba(190,235,255,.75)" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <path d="M2 ${58+s*12} q12 -8 24 0 t24 0 t24 0" stroke="rgba(150,215,250,.55)" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
+  if(ch==="=") return `<svg viewBox="0 0 100 100" class="deco">
+    <rect x="4" y="16" width="92" height="68" rx="6" fill="#8a6238"/>
+    ${[28,44,60].map(yy=>`<line x1="6" y1="${yy}" x2="94" y2="${yy}" stroke="#6e4c28" stroke-width="4"/>`).join("")}
+    <rect x="4" y="12" width="92" height="7" rx="3" fill="#a67c48"/><rect x="4" y="81" width="92" height="7" rx="3" fill="#a67c48"/></svg>`;
+  if(ch==="L") return `<svg viewBox="0 0 100 100" class="deco">
+    <rect x="18" y="66" width="64" height="20" rx="5" fill="#6e5a44"/>
+    <rect x="26" y="52" width="48" height="16" rx="4" fill="#857050"/>
+    <rect x="46" y="26" width="8" height="28" fill="#4a3826"/>
+    <rect x="38" y="8" width="24" height="26" rx="7" fill="#3a2c1c"/>
+    <rect x="42" y="12" width="16" height="18" rx="5" fill="#ffca6a"/>
+    <circle cx="50" cy="21" r="17" fill="#ffca6a" opacity=".3"/></svg>`;
+  // meadow: grass tufts + occasional flower
+  return `<svg viewBox="0 0 100 100" class="deco">
+    <path d="M${22+s*40} 84 q2 -14 7 -20 M${28+s*40} 84 q0 -16 -5 -22 M${34+s*40} 84 q3 -12 9 -16"
+      stroke="rgba(30,70,35,.55)" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+    ${s>.72?`<circle cx="${64+s*20}" cy="${26+s*16}" r="4" fill="#ffd9e8"/><circle cx="${64+s*20}" cy="${26+s*16}" r="1.8" fill="#f2b64f"/>`:""}</svg>`;
+}
+const TILE_BG = {
+  ".":i=>`linear-gradient(150deg,${i?"#5d8a4c":"#64924f"},${i?"#4c7740":"#527f44"})`,
+  "F":()=>"linear-gradient(150deg,#3f6b45,#33573a)",
+  "H":()=>"linear-gradient(150deg,#9a8a68,#7d6f52)",
+  "~":()=>"linear-gradient(150deg,#2e6b9e,#245a88)",
+  "=":()=>"linear-gradient(150deg,#2e6b9e,#245a88)",
+  "L":()=>"linear-gradient(150deg,#8a7454,#6e5a40)",
+};
+function renderBoard(){
+  const board = $("#board");
+  board.style.width = W*tile+"px"; board.style.height = H*tile+"px";
+  let html = "";
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const ch = terrainChar(x,y);
+    html += `<div class="tile" data-x="${x}" data-y="${y}"
+      style="left:${x*tile}px;top:${y*tile}px;width:${tile}px;height:${tile}px;background:${TILE_BG[ch]((x+y)%2)}">
+      ${decoFor(ch,x,y)}</div>`;
+  }
+  board.innerHTML = html;
+  for(const t of board.querySelectorAll(".tile")){
+    t.addEventListener("click", ()=>onTile(+t.dataset.x, +t.dataset.y));
+    t.addEventListener("mouseenter", ()=>onHover(+t.dataset.x, +t.dataset.y));
+  }
+  renderUnits();
+}
+function renderUnits(){
+  const board = $("#board");
+  board.querySelectorAll(".unit").forEach(e=>e.remove());
+  for(const u of G.units){
+    if(!u.alive) continue;
+    const el = document.createElement("div");
+    el.className = "unit" + (u.side==="foe"?" foe":"") +
+      (u===active() && G.phase==="play" ? " active":"") +
+      (u.spent && u!==active() ? " spent":"");
+    el.id = "unit-"+u.id;
+    el.style.cssText = `left:${u.x*tile}px;top:${u.y*tile-6}px;width:${tile}px;height:${tile}px`;
+    el.innerHTML = `<div class="ring"></div><div class="body">${art(u.kind)}</div>
+      ${u.side==="hero"?`<div class="lvl">Lv${u.lvl}</div>`:""}
+      <div class="plate"><div class="pname">${u.name}</div>
+      <div class="bar"><i style="width:${100*u.hp/u.maxhp}%"></i></div></div>`;
+    board.appendChild(el);
+  }
+  markTargets();
+}
+function markTargets(){
+  const u = active();
+  document.querySelectorAll(".unit.targetable").forEach(e=>e.classList.remove("targetable"));
+  if(!u || u.side!=="hero" || G.phase!=="play") return;
+  for(const t of [...targetsFrom(u,u), ...healTargetsFrom(u,u)]){
+    const el = $("#unit-"+t.id); if(el) el.classList.add("targetable");
+  }
+}
+function paintOverlays(){
+  document.querySelectorAll(".tile").forEach(t=>{
+    t.classList.remove("move","atk","heal","path","cursor");
+    const x=+t.dataset.x, y=+t.dataset.y;
+    if(G.cursor.x===x && G.cursor.y===y) t.classList.add("cursor");
+  });
+  const u = active();
+  if(!u || G.phase!=="play") return;
+  const tileEl = (x,y)=>document.querySelector(`.tile[data-x="${x}"][data-y="${y}"]`);
+  if(u.side==="hero" && !G.movedFrom){
+    for(const k of G.reach.keys()){
+      const [x,y]=k.split(",").map(Number);
+      if(x===u.x&&y===u.y) continue;
+      tileEl(x,y).classList.add("move");
+    }
+    for(const p of G.path) tileEl(p.x,p.y).classList.add("path");
+  }
+  if(u.side==="hero"){
+    for(const t of targetsFrom(u,u)) tileEl(t.x,t.y).classList.add("atk");
+    for(const t of healTargetsFrom(u,u)) tileEl(t.x,t.y).classList.add("heal");
+  }
+}
+function renderOrder(){
+  $("#order").innerHTML = G.order.filter(u=>u.alive).map(u=>{
+    const idx = G.order.indexOf(u);
+    const cls = idx===G.turnIdx ? "now" : (idx<G.turnIdx ? "done" : "");
+    return `<div class="ord ${u.side==="foe"?"foe":""} ${cls}" title="${u.name} · SPD ${u.spd}">
+      ${art(u.kind)}<div class="hp"><i style="width:${100*u.hp/u.maxhp}%"></i></div></div>`;
+  }).join("");
+  const ch = CHAPTERS[G.chapter];
+  $("#chapter").innerHTML = `${ch.sub} · <b>${ch.title}</b> · Round <b>${G.round}</b>`;
+  $("#objective").innerHTML = `${ch.objective}
+    <div class="prog">🏮 Keepers standing: <b>${heroesAlive().length}/5</b> ·
+    🌑 Gloom left: <b>${foesAlive().length}</b></div>`;
+}
+function showUnit(u){
+  $("#selTitle").textContent = u.side==="hero" ? "Lantern-keeper" : "Gloom";
+  $("#selBody").innerHTML = `
+    <div id="selHead"><div id="selFace">${art(u.kind)}</div>
+      <div><div id="selName">${u.name}</div>
+      <div id="selClass">${CLASSES[u.kind].name}${u.side==="hero"?" · Lv"+u.lvl+" · XP "+u.xp+"/100":""}</div>
+      <div id="selHp">HP ${u.hp}/${u.maxhp}<div class="bar"><i style="width:${100*u.hp/u.maxhp}%"></i></div></div></div></div>
+    <div id="stats">
+      <div class="stat"><b>${u.atk}</b><span>Atk</span></div>
+      <div class="stat"><b>${u.def}</b><span>Def</span></div>
+      <div class="stat"><b>${u.spd}</b><span>Spd</span></div>
+      <div class="stat"><b>${u.mov}</b><span>Move</span></div>
+      <div class="stat"><b>${u.rng[0]}–${u.rng[1]}</b><span>Range</span></div>
+      <div class="stat"><b>${u.hit}%</b><span>Hit</span></div>
+      <div class="stat"><b>${terrainAt(u.x,u.y).label.split(" ")[0]}</b><span>Ground</span></div>
+      <div class="stat"><b>+${terrainAt(u.x,u.y).def}</b><span>Cover</span></div>
+    </div>
+    <div id="selNote">${CLASSES[u.kind].note}</div>`;
+}
+function showPreview(att, def){
+  const f = forecast(att, def);
+  const el = $("#preview");
+  el.classList.add("show");
+  $("#previewBody").innerHTML = `
+    <div class="vs"><span>${att.name}</span><span>⚔</span><span>${def.name}</span></div>
+    <div class="rows">
+      Strike: <b>${f.dmg} dmg</b> · ${f.hit}% hit · ${f.crit}% crit${f.lethal?' · <b>LETHAL</b>':""}
+      ${att.splash?'<br>💥 Splashes half damage to foes beside the target':""}
+      ${f.counter?`<br><span class="counter">Counter: ${f.counter.dmg} dmg · ${f.counter.hit}% hit</span>`
+                 :'<br><span class="counter">No counterattack — out of their reach</span>'}
+    </div>`;
+}
+function hidePreview(){ $("#preview").classList.remove("show"); }
+function log(msg, cls){
+  const el = $("#log");
+  const d = document.createElement("div");
+  if(cls) d.className = cls;
+  d.textContent = msg;
+  el.prepend(d);
+  while(el.children.length>60) el.lastChild.remove();
+}
+let bannerTimer = null;
+function banner(main, sub){
+  const b = $("#banner");
+  b.innerHTML = main + (sub?`<small>${sub}</small>`:"");
+  b.classList.add("show");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(()=>b.classList.remove("show"), 1500);
+}
+function floatText(x, y, text, color){
+  const el = document.createElement("div");
+  el.className = "float"; el.textContent = text; el.style.color = color;
+  el.style.left = (x*tile+tile/2)+"px"; el.style.top = (y*tile+2)+"px";
+  $("#board").appendChild(el);
+  setTimeout(()=>el.remove(), 1200);
+}
+function renderAll(){ renderBoard(); renderOrder(); paintOverlays();
+  const u = active(); if(u) showUnit(u); }
+
+/* ---------------- sound (synthesised, no files) ---------------- */
+let audioCtx = null, muted = false;
+function beep(freq, dur, type, gain, slideTo){
+  if(muted) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||"sine"; o.frequency.value = freq;
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime+dur);
+    g.gain.setValueAtTime(gain||.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audioCtx.currentTime+dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+const sfx = {
+  move:()=>beep(320,.09,"triangle",.06,420),
+  select:()=>beep(660,.07,"sine",.07),
+  hit:()=>{ beep(180,.16,"square",.1,70); beep(90,.2,"triangle",.12,50); },
+  miss:()=>beep(900,.14,"sine",.05,1400),
+  crit:()=>{ beep(1200,.12,"square",.09,500); beep(160,.25,"square",.12,60); },
+  heal:()=>[523,659,784].forEach((f,i)=>setTimeout(()=>beep(f,.22,"sine",.08),i*90)),
+  die:()=>beep(420,.5,"triangle",.1,60),
+  level:()=>[440,554,659,880].forEach((f,i)=>setTimeout(()=>beep(f,.26,"triangle",.1),i*110)),
+  win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.4,"triangle",.11),i*160)),
+  lose:()=>[392,330,262,196].forEach((f,i)=>setTimeout(()=>beep(f,.45,"triangle",.1),i*200)),
+};
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------------- combat ---------------- */
+function gainXp(u, amount){
+  if(u.side!=="hero" || !u.alive) return;
+  u.xp += amount;
+  while(u.xp>=100){
+    u.xp -= 100; u.lvl++;
+    u.maxhp += 3; u.hp = u.maxhp; u.atk += 1;
+    if(u.lvl%2===0){ u.def += 1; u.spd += 1; }
+    floatText(u.x,u.y,"LEVEL UP!","#f2b64f");
+    log(`⭐ ${u.name} reached Lv${u.lvl} — fully mended, stronger than before!`,"good");
+    sfx.level();
+  }
+}
+async function strike(att, def, isCounter){
+  const f = forecast(att, def);
+  const el = $("#unit-"+def.id);
+  const aEl = $("#unit-"+att.id);
+  if(aEl){ aEl.querySelector(".body").style.transform =
+    `translate(${Math.sign(def.x-att.x)*9}px,${Math.sign(def.y-att.y)*9}px)`;
+    setTimeout(()=>{ if(aEl) aEl.querySelector(".body").style.transform=""; }, 190); }
+  await sleep(210);
+  if(rand()*100 >= f.hit){
+    floatText(def.x,def.y,"MISS","#cfd8ff"); sfx.miss();
+    log(`${att.name} struck at ${def.name} — and missed${terrainAt(def.x,def.y).blockSight?" through the trees":""}!`,
+        att.side==="hero"?"bad":"good");
+    return false;
+  }
+  const crit = rand()*100 < f.crit;
+  const dmg = crit ? Math.ceil(f.dmg*1.6) : f.dmg;
+  def.hp -= dmg;
+  floatText(def.x,def.y,(crit?"CRIT ":"")+"-"+dmg, crit?"#ffd76a":"#ff8a7a");
+  if(el){ el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); }
+  crit ? sfx.crit() : sfx.hit();
+  log(`${isCounter?"↩ ":""}${att.name} hit ${def.name} for ${dmg}${crit?" (critical!)":""}.`,
+      att.side==="hero"?"good":"bad");
+  // mage splash: half damage to foes beside the target
+  if(att.splash && !isCounter){
+    for(const t of G.units.filter(t=>t.alive && t.side!==att.side && t!==def && dist(t,def)===1)){
+      const sd = Math.max(1, Math.floor(dmg/2));
+      t.hp -= sd;
+      floatText(t.x,t.y,"-"+sd,"#ffb199");
+      log(`💥 Ember splash caught ${t.name} for ${sd}.`, att.side==="hero"?"good":"bad");
+      if(t.hp<=0) await kill(t, att);
+    }
+  }
+  renderUnits(); renderOrder();
+  if(def.hp<=0){ await kill(def, att); return true; }
+  return true;
+}
+async function kill(u, by){
+  u.alive = false; u.hp = 0;
+  floatText(u.x,u.y, u.side==="foe"?"🌑 snuffed":"💔 fallen", u.side==="foe"?"#aef0c8":"#ff8a7a");
+  sfx.die();
+  log(u.side==="foe" ? `🌑 ${u.name} dissolved into gloom.` : `💔 ${u.name} has fallen!`,
+      u.side==="foe"?"good":"bad");
+  if(by && by.side==="hero" && u.side==="foe"){ G.kills++; gainXp(by, CLASSES[u.kind].xp||30); }
+  renderUnits(); renderOrder(); paintOverlays();
+  await sleep(320);
+}
+async function resolveAttack(att, def){
+  const landed = await strike(att, def, false);
+  if(att.side==="hero" && def.alive) gainXp(att, 12);
+  if(def.alive && att.alive){
+    const f = forecast(att, def);
+    if(f.counter){ await sleep(260); await strike(def, att, true); }
+  }
+  renderAll();
+}
+
+/* ---------------- turn flow ---------------- */
+function startActivation(){
+  if(G.phase!=="play" || G.frozen) return;
+  // skip the dead
+  while(G.turnIdx < G.order.length && !G.order[G.turnIdx].alive) G.turnIdx++;
+  if(G.turnIdx >= G.order.length){ // new round
+    G.round++;
+    G.order = G.units.filter(u=>u.alive)
+      .sort((a,b)=> b.spd-a.spd || (a.side==="hero"?-1:1) || a.id-b.id);
+    G.order.forEach(u=>u.spent=false);
+    G.turnIdx = 0;
+    banner("Round "+G.round, foesAlive().length+" Gloom remain");
+    log(`— Round ${G.round} —`,"sys");
+  }
+  const u = active();
+  if(!u) return;
+  G.movedFrom = null; G.path = []; hidePreview();
+  G.cursor = {x:u.x, y:u.y};
+  const mend = terrainAt(u.x,u.y).mend;
+  if(mend && u.hp<u.maxhp){
+    u.hp = Math.min(u.maxhp, u.hp+mend);
+    floatText(u.x,u.y,"+"+mend+" 🏮","#a9e8a0");
+    log(`🏮 The lantern fort mended ${u.name} for ${mend}.`,"good");
+  }
+  G.reach = computeReach(u);
+  renderAll(); showUnit(u);
+  $("#waitBtn").disabled = u.side!=="hero";
+  $("#undoBtn").disabled = true;
+  if(u.side==="foe"){
+    G.busy = true;
+    setTimeout(()=>enemyAct(u), 620);
+  } else {
+    G.busy = false;
+    sfx.select();
+  }
+}
+async function endActivation(){
+  const u = active();
+  if(u) u.spent = true;
+  hidePreview();
+  if(checkEnd()) return;
+  G.turnIdx++;
+  await sleep(240);
+  startActivation();
+}
+function checkEnd(){
+  if(foesAlive().length===0){ chapterWon(); return true; }
+  if(heroesAlive().length===0){ campaignLost(); return true; }
+  return false;
+}
+function chapterWon(){
+  G.phase = "over"; sfx.win();
+  // carry heroes forward, mended
+  G.carry = {};
+  for(const h of G.units.filter(u=>u.side==="hero"))
+    G.carry[h.name] = { lvl:h.lvl, xp:h.xp, hp:Math.max(h.hp, Math.ceil(h.maxhp*.6)) };
+  const last = G.chapter >= CHAPTERS.length-1;
+  $("#endLamp").textContent = "🏮✨";
+  $("#endTitle").textContent = last ? "The valley relights!" : "Chapter clear!";
+  $("#endSub").textContent = CHAPTERS[G.chapter].title + " · " + G.round + " rounds · " + G.kills + " Gloom snuffed";
+  $("#endText").textContent = last
+    ? "The Gloom King is ash on the wind. One by one, down the valley, the lanterns bloom again — and the five keepers walk home under a lit sky."
+    : "The lanterns here burn steady again. Your keepers rest, mend, and press on into darker country.";
+  $("#endRoster").innerHTML = G.units.filter(u=>u.side==="hero").map(u=>
+    `<figure><div class="face">${art(u.kind)}</div><figcaption>${u.name}<span>Lv${u.lvl} · ${u.alive?u.hp+"/"+u.maxhp+" HP":"fallen, but mended"}</span></figcaption></figure>`).join("");
+  $("#endBtn").textContent = last ? "Play again ↺" : "Next chapter ▶";
+  $("#endBtn").onclick = ()=>{
+    $("#endOv").classList.remove("show");
+    if(last){ G.carry=null; G.kills=0; loadChapter(0); }
+    else loadChapter(G.chapter+1);
+  };
+  setTimeout(()=>$("#endOv").classList.add("show"), 650);
+  renderAll();
+}
+function campaignLost(){
+  G.phase = "over"; sfx.lose();
+  $("#endLamp").textContent = "🌑";
+  $("#endTitle").textContent = "The lights go out…";
+  $("#endSub").textContent = CHAPTERS[G.chapter].title + " · round " + G.round;
+  $("#endText").textContent = "The Gloom closes over the valley. But lanterns can always be relit — check the strike previews, use the forests, and try the chapter again.";
+  $("#endRoster").innerHTML = "";
+  $("#endBtn").textContent = "Retry chapter ↺";
+  $("#endBtn").onclick = ()=>{ $("#endOv").classList.remove("show"); loadChapter(G.chapter); };
+  setTimeout(()=>$("#endOv").classList.add("show"), 650);
+  renderAll();
+}
+
+/* ---------------- enemy AI ----------------
+   Scores every reachable tile: can it strike? prefer soft targets,
+   lethal blows, good cover, and (for ranged) keeping distance. */
+async function enemyAct(u){
+  if(!u.alive || G.phase!=="play"){ G.busy=false; return; }
+  const reach = computeReach(u);
+  let best = null;
+  for(const k of reach.keys()){
+    const [x,y] = k.split(",").map(Number);
+    const from = {x,y};
+    const targets = targetsFrom(u, from);
+    const cover = terrainAt(x,y).def;
+    if(targets.length){
+      for(const t of targets){
+        const saved = {x:u.x, y:u.y}; u.x=x; u.y=y;
+        const f = forecast(u,t); u.x=saved.x; u.y=saved.y;
+        let score = 100 + f.dmg*3 + f.hit*.2 - (f.counter?f.counter.dmg*2.2:0)
+          + cover*4 + (f.lethal?90:0) + (t.kind==="cleric"?18:0)
+          + (t.maxhp-t.hp)*.4 + rand()*6;
+        if(!best || score>best.score) best = {x,y,target:t,score};
+      }
+    } else {
+      // advance toward the nearest keeper, preferring cover
+      const nearest = Math.min(...heroesAlive().map(h=>dist(from,h)));
+      const score = -nearest*7 + cover*5 + rand()*4;
+      if(!best || score>best.score) best = {x,y,target:null,score};
+    }
+  }
+  if(best && (best.x!==u.x || best.y!==u.y)){
+    u.x = best.x; u.y = best.y; sfx.move();
+    renderUnits(); paintOverlays();
+    await sleep(430);
+  }
+  if(best && best.target && best.target.alive && u.alive){
+    showPreview(u, best.target);
+    await sleep(420);
+    hidePreview();
+    await resolveAttack(u, best.target);
+  } else {
+    log(`${u.name} prowls closer…`,"sys");
+  }
+  G.busy = false;
+  endActivation();
+}
+
+/* ---------------- player input ---------------- */
+function onHover(x,y){
+  if(!G || G.phase!=="play" || G.busy) return;
+  G.cursor = {x,y};
+  const u = active();
+  const occ = unitAt(x,y);
+  if(u && u.side==="hero"){
+    if(!G.movedFrom && G.reach.has(key(x,y)) && !occ)
+      G.path = pathTo(G.reach, x, y);
+    else G.path = [];
+    if(occ && occ.side==="foe" && targetsFrom(u,u).includes(occ)){
+      showPreview(u, occ); showUnit(occ);
+    } else if(occ && occ!==u){ hidePreview(); showUnit(occ); }
+    else { hidePreview(); showUnit(u); }
+  } else if(occ) showUnit(occ);
+  paintOverlays();
+}
+async function onTile(x,y){
+  if(!G || G.phase!=="play" || G.busy) return;
+  const u = active();
+  if(!u || u.side!=="hero") return;
+  const occ = unitAt(x,y);
+  // strike a foe in range
+  if(occ && occ.side==="foe" && targetsFrom(u,u).includes(occ)){
+    G.busy = true; hidePreview();
+    await resolveAttack(u, occ);
+    G.busy = false;
+    endActivation();
+    return;
+  }
+  // mend an ally
+  if(occ && occ.side==="hero" && healTargetsFrom(u,u).includes(occ)){
+    G.busy = true;
+    const amount = u.heal + ri(0,4);
+    occ.hp = Math.min(occ.maxhp, occ.hp+amount);
+    floatText(occ.x,occ.y,"+"+amount+" 💚","#a9e8a0");
+    sfx.heal();
+    log(`💚 ${u.name} mended ${occ.name} for ${amount}.`,"good");
+    gainXp(u, 18);
+    renderAll();
+    await sleep(450);
+    G.busy = false;
+    endActivation();
+    return;
+  }
+  // move
+  if(!G.movedFrom && G.reach.has(key(x,y)) && (x!==u.x||y!==u.y)){
+    G.movedFrom = {x:u.x, y:u.y};
+    u.x = x; u.y = y; G.path = [];
+    sfx.move();
+    $("#undoBtn").disabled = false;
+    log(`${u.name} moved to the ${terrainAt(x,y).label.toLowerCase()}.`,"sys");
+    renderAll(); showUnit(u);
+    // nothing to do here? still let the player choose Wait / Undo
+    return;
+  }
+  if(occ) showUnit(occ);
+}
+$("#waitBtn").addEventListener("click", ()=>{
+  if(!G || G.busy || G.phase!=="play") return;
+  const u = active();
+  if(u && u.side==="hero"){ log(`${u.name} waits, lantern raised.`,"sys"); endActivation(); }
+});
+$("#undoBtn").addEventListener("click", ()=>{
+  if(!G || G.busy || !G.movedFrom) return;
+  const u = active();
+  u.x = G.movedFrom.x; u.y = G.movedFrom.y;
+  G.movedFrom = null;
+  $("#undoBtn").disabled = true;
+  renderAll(); showUnit(u);
+});
+$("#restartBtn").addEventListener("click", ()=>{
+  if(!G) return;
+  $("#endOv").classList.remove("show");
+  G.carry = null; G.kills = 0;
+  loadChapter(0);
+  log("A new campaign begins.","sys");
+});
+$("#helpBtn").addEventListener("click", ()=>$("#helpOv").classList.add("show"));
+$("#helpClose").addEventListener("click", ()=>$("#helpOv").classList.remove("show"));
+$("#soundBtn").addEventListener("click", e=>{
+  muted = !muted;
+  e.currentTarget.textContent = muted ? "🔇" : "🔊";
+});
+document.addEventListener("keydown", e=>{
+  if(!G) return;
+  const k = e.key.toLowerCase();
+  if(k==="escape"){ $("#helpOv").classList.remove("show");
+    if(G.movedFrom && !G.busy) $("#undoBtn").click(); return; }
+  if(G.phase!=="play" || G.busy) return;
+  const dirs = {arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],
+                arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};
+  if(dirs[k]){
+    e.preventDefault();
+    G.cursor.x = clamp(G.cursor.x+dirs[k][0],0,W-1);
+    G.cursor.y = clamp(G.cursor.y+dirs[k][1],0,H-1);
+    onHover(G.cursor.x,G.cursor.y);
+  } else if(k==="enter" || k===" "){
+    e.preventDefault();
+    const u = active();
+    if(u && u.side==="hero" && G.cursor.x===u.x && G.cursor.y===u.y) $("#waitBtn").click();
+    else onTile(G.cursor.x,G.cursor.y);
+  } else if(k==="tab"){
+    e.preventDefault();
+    const u = active();
+    if(u) { G.cursor={x:u.x,y:u.y}; onHover(u.x,u.y); }
+  }
+});
+
+/* ---------------- backdrop, sizing, showcase scenes ---------------- */
+function drawStars(){
+  const c = $("#stars"), ctx = c.getContext("2d");
+  c.width = innerWidth; c.height = innerHeight;
+  for(let i=0;i<150;i++){
+    ctx.globalAlpha = .25 + Math.random()*.75;
+    ctx.fillStyle = Math.random()<.2 ? "#ffd9a0" : "#dfe6ff";
+    ctx.beginPath();
+    ctx.arc(Math.random()*c.width, Math.random()*c.height, Math.random()*1.6+.4, 0, 7);
+    ctx.fill();
+  }
+  // a low moon
+  ctx.globalAlpha = .9; ctx.fillStyle = "#f6ecd2";
+  ctx.beginPath(); ctx.arc(c.width-130, 86, 34, 0, 7); ctx.fill();
+  ctx.fillStyle = "#1d1533";
+  ctx.beginPath(); ctx.arc(c.width-114, 76, 30, 0, 7); ctx.fill();
+}
+function fit(){
+  const wrap = $("#boardWrap");
+  const availW = wrap.clientWidth - 8, availH = wrap.clientHeight - 8;
+  tile = Math.max(40, Math.floor(Math.min(availW/W, availH/H)));
+  if(G) renderAll();
+}
+addEventListener("resize", ()=>{ drawStars(); fit(); });
+
+/* Showcase states for screenshots: ?scene=battle|preview|boss|victory
+   Real game states, arranged mid-battle. */
+function showcase(scene){
+  $("#titleOv").classList.remove("show");
+  if(scene==="boss" || scene==="victory"){
+    G.carry = { Bram:{lvl:3,xp:40,hp:30}, Wren:{lvl:3,xp:65,hp:22},
+      Sable:{lvl:2,xp:80,hp:18}, Mira:{lvl:3,xp:20,hp:25}, Juno:{lvl:2,xp:55,hp:24} };
+    loadChapter(2);
+  }
+  const byName = n=>G.units.find(u=>u.name===n);
+  const place = (u,x,y,hp)=>{ if(u){ u.x=x; u.y=y; if(hp) u.hp=hp; } };
+  if(scene==="battle"){
+    place(byName("Bram"),6,4); place(byName("Wren"),5,3); place(byName("Sable"),4,6);
+    place(byName("Mira"),3,5); place(byName("Juno"),7,6);
+    const foes = foesAlive();
+    place(foes[0],8,3,11); place(foes[1],10,2); place(foes[2],8,5,9);
+    place(foes[3],9,6); place(foes[4],10,7,26);
+    // make it Wren's activation, mid-decision
+    G.order = [...G.units.filter(u=>u.alive)].sort((a,b)=>b.spd-a.spd);
+    G.turnIdx = G.order.indexOf(byName("Wren"));
+    G.order.forEach((u,i)=>u.spent = i<G.turnIdx);
+    G.round = 2;
+    G.reach = computeReach(byName("Wren"));
+    G.cursor = {x:8,y:3};
+    renderAll(); showUnit(byName("Wren"));
+    showPreview(byName("Wren"), foes[0]);
+    log("🏹 Wren draws on the imp — the hill stretches her range.","sys");
+    log("⚔ Bram hit Gloom Imp for 9.","good");
+    log("↩ Gloom Imp countered Bram for 1.","bad");
+  }
+  if(scene==="preview"){
+    place(byName("Bram"),7,4,24); place(byName("Wren"),5,2); place(byName("Sable"),6,6);
+    place(byName("Mira"),5,5); place(byName("Juno"),8,6,19);
+    const foes = foesAlive();
+    place(foes[0],8,4,13); place(foes[1],10,2); place(foes[2],9,5,7);
+    place(foes[3],10,6); place(foes[4],9,7,30);
+    G.order = [...G.units.filter(u=>u.alive)].sort((a,b)=>b.spd-a.spd);
+    G.turnIdx = G.order.indexOf(byName("Sable"));
+    G.order.forEach((u,i)=>u.spent = i<G.turnIdx);
+    G.round = 3;
+    G.reach = computeReach(byName("Sable"));
+    G.cursor = {x:9,y:5};
+    renderAll(); showUnit(foes[2]);
+    showPreview(byName("Sable"), foes[2]);
+    log("💥 Sable's ember spell will splash the brute beside her target.","sys");
+    log("💚 Mira mended Juno for 14.","good");
+  }
+  if(scene==="boss"){
+    place(byName("Bram"),5,4,27); place(byName("Wren"),4,2); place(byName("Sable"),5,6);
+    place(byName("Mira"),4,5); place(byName("Juno"),7,5,21);
+    const boss = G.units.find(u=>u.kind==="boss");
+    place(boss,6,2,44);
+    G.order = [...G.units.filter(u=>u.alive)].sort((a,b)=>b.spd-a.spd);
+    G.turnIdx = G.order.indexOf(byName("Juno"));
+    G.order.forEach((u,i)=>u.spent = i<G.turnIdx);
+    G.round = 4;
+    G.reach = computeReach(byName("Juno"));
+    G.cursor = {x:6,y:2};
+    renderAll(); showUnit(boss);
+    log("🌑 The Gloom King looms over Emberfall.","sys");
+    log("⭐ Wren reached Lv3 — fully mended, stronger than before!","good");
+  }
+  if(scene==="victory"){
+    G.units.filter(u=>u.side==="foe").forEach(u=>{ u.alive=false; });
+    G.round = 9; G.kills = 21;
+    renderAll();
+    chapterWon();
+  }
+  G.busy = true; G.frozen = true; // freeze showcase states
+}
+
+/* ---------------- boot ---------------- */
+drawStars();
+newGame();
+fit();
+$("#titleRoster").innerHTML = HEROES.map(h=>
+  `<figure><div class="face">${art(h.kind)}</div>
+   <figcaption>${h.name}<span>${CLASSES[h.kind].name} · SPD ${CLASSES[h.kind].spd}</span></figcaption></figure>`).join("");
+const scene = new URLSearchParams(location.search).get("scene");
+if(scene){ G.phase="play"; showcase(scene); }
+else{
+  G.phase = "title";
+  $("#titleOv").classList.add("show");
+  renderAll();
+}
+$("#startBtn").addEventListener("click", ()=>{
+  $("#titleOv").classList.remove("show");
+  G.carry = null; G.kills = 0;
+  loadChapter(0);
+});
+</script>
+</body>
+</html>
